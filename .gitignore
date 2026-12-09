@@ -1,0 +1,19 @@
+# Whitelist: este repo versiona SO a infraestrutura da vulcanus (servicos de IA
+# e scripts). Tudo na raiz e ignorado, exceto o que for liberado abaixo.
+/*
+!/.gitignore
+!/README.md
+!/I.A - Transcricao/
+!/I.A - TTS/
+!/scripts/
+
+# Dentro das pastas liberadas:
+# amostras de voz: dado pessoal, exigem consentimento (Guardrails de IA) -- nunca no git
+/I.A - TTS/vozes/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.log
+.env
+*.env
