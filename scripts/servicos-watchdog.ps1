@@ -17,10 +17,11 @@ Servicos vigiados (so os que tem tarefa criada):
   TTS     INDAB-TTS          :8600    /health
   HUB-DEV INDAB-HUB-Dev      :8080    /
   HUB-HML INDAB-HUB-Homolog  :8081    /
-  API-DEV INDAB-API-Dev      :3001    /   (qualquer resposta HTTP < 500 vale)
-  API-HML INDAB-API-Homolog  :3000    /
-Apenas AVISA (nao consegue consertar sem sessao de usuario): Postgres do
-Docker (portas 5434 Dev / 5433 HML) -- se o Docker Desktop nao abriu.
+Apenas AVISA, nunca mexe (Postgres e APIs rodam em containers Docker com
+"restart: unless-stopped"; quem os religa e o Docker, nao este script):
+  Postgres 5434 (Dev) / 5433 (HML) e APIs 3001 (Dev) / 3000 (HML).
+  Se aparecerem fora do ar, o Docker Desktop provavelmente nao abriu.
+Este script NUNCA encerra processo do Docker/WSL (guarda em Reiniciar-Servico).
 
 Regras de seguranca (evitam loop e briga com voce):
   - Servico recem-iniciado tem tempo de "carga" (modelos de IA demoram) e
@@ -32,7 +33,7 @@ Regras de seguranca (evitam loop e briga com voce):
       New-Item D:\INDAB\logs\pausa\TTS.pausa -Force       # pausa so o TTS
       New-Item D:\INDAB\logs\pausa\TODOS.pausa -Force     # pausa tudo
     e remova quando terminar (Remove-Item ...). Pausa esquecida expira
-    sozinha em 12 h. Nomes: OLLAMA, STT, TTS, HUB-DEV, HUB-HML, API-DEV, API-HML.
+    sozinha em 12 h. Nomes: OLLAMA, STT, TTS, HUB-DEV, HUB-HML.
 
 Uso manual (PowerShell como Administrador):
   .\servicos-watchdog.ps1 -Status     # so mostra o estado, nao mexe em nada
@@ -62,13 +63,13 @@ $servicos = @(
     @{ Nome="STT";     Tarefa="INDAB-STT";         Porta=8500; Url="http://localhost:8500/health"; Graca=300 },
     @{ Nome="TTS";     Tarefa="INDAB-TTS";         Porta=8600; Url="http://localhost:8600/health"; Graca=360 },
     @{ Nome="HUB-DEV"; Tarefa="INDAB-HUB-Dev";     Porta=8080; Url="http://localhost:8080/";       Graca=60  },
-    @{ Nome="HUB-HML"; Tarefa="INDAB-HUB-Homolog"; Porta=8081; Url="http://localhost:8081/";       Graca=60  },
-    @{ Nome="API-DEV"; Tarefa="INDAB-API-Dev";     Porta=3001; Url="http://localhost:3001/";       Graca=240 },
-    @{ Nome="API-HML"; Tarefa="INDAB-API-Homolog"; Porta=3000; Url="http://localhost:3000/";       Graca=300 }
+    @{ Nome="HUB-HML"; Tarefa="INDAB-HUB-Homolog"; Porta=8081; Url="http://localhost:8081/";       Graca=60  }
 )
 $postgres = @(
     @{ Nome="POSTGRES-DEV"; Porta=5434 },
-    @{ Nome="POSTGRES-HML"; Porta=5433 }
+    @{ Nome="POSTGRES-HML"; Porta=5433 },
+    @{ Nome="API-DEV";      Porta=3001 },
+    @{ Nome="API-HML";      Porta=3000 }
 )
 
 function Log($msg, $nivel = "INFO") {
@@ -173,7 +174,10 @@ function Reiniciar-Servico($s) {
     Start-Sleep -Seconds 3
     # Processo orfao (travado, ou iniciado fora da tarefa) ainda segurando a porta.
     foreach ($procId in (Pids-Porta $s.Porta)) {
-        if ($procId -gt 4) {
+        $nomeProc = (Get-Process -Id $procId -ErrorAction SilentlyContinue).ProcessName
+        if ($nomeProc -match 'docker|wsl|vmmem|vpnkit') {
+            Log "  porta $($s.Porta) esta com '$nomeProc' (Docker/WSL) -- nao encerro." "AVISO"
+        } elseif ($procId -gt 4) {
             Log "  encerrando processo $procId que segura a porta $($s.Porta)." "ACAO"
             Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         }
@@ -185,6 +189,8 @@ function Reiniciar-Servico($s) {
 # ---- Verificacao ------------------------------------------------------------
 foreach ($s in $servicos) {
     if (-not (Tarefa-Existe $s.Tarefa)) { continue }
+    # Tarefa desativada de proposito (o servico pode estar rodando por outro meio): nao mexe.
+    if ((Get-ScheduledTask -TaskName $s.Tarefa).State -eq "Disabled") { continue }
     if (Em-Pausa $s.Nome) { continue }
     $st = Estado-De $s.Nome
 
@@ -223,7 +229,7 @@ foreach ($s in $servicos) {
     $st.falhas = 0
 }
 
-# ---- Postgres do Docker: so avisa -------------------------------------------
+# ---- Containers Docker (Postgres e APIs): so avisa -------------------------------------------
 foreach ($pg in $postgres) {
     $st = Estado-De $pg.Nome
     if (Testar-Porta $pg.Porta) {

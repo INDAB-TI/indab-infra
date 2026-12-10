@@ -10,10 +10,10 @@ conta do usuario, logon S4U sem senha armazenada, nivel mais alto):
                   gravadas na propria tarefa (nao dependem do perfil do usuario).
                   Ate hoje o Ollama so subia com login. Reinicia sozinho se cair.
   INDAB-WATCHDOG  Roda servicos-watchdog.ps1 ~2 min apos o boot e a cada 5 min:
-                  testa Ollama, STT, TTS, HUB e APIs e religa o que parou ou
+                  testa Ollama, STT, TTS e HUB e religa o que parou ou
                   travou. Detalhes, pausa e limites: cabecalho do watchdog.
 
-As tarefas INDAB-STT, INDAB-TTS, INDAB-HUB-* e INDAB-API-* continuam as mesmas
+As tarefas INDAB-STT, INDAB-TTS, INDAB-HUB-* continuam as mesmas
 (instalar-tarefas-agendador.ps1 / instalar-tarefas-backend.ps1); o watchdog
 apenas as vigia. Quem nao tem tarefa criada (ex.: Homolog) e ignorado.
 
@@ -147,7 +147,7 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 
 Register-ScheduledTask -TaskName "INDAB-WATCHDOG" -Action $action -Trigger @($trigBoot, $trigRep) `
     -Principal $tp -Settings $settings `
-    -Description "INDAB HUB - Vigia e religa Ollama/STT/TTS/HUB/APIs (boot + a cada $IntervaloMin min)" | Out-Null
+    -Description "INDAB HUB - Vigia e religa Ollama/STT/TTS/HUB (boot + a cada $IntervaloMin min)" | Out-Null
 Write-Host "Tarefa 'INDAB-WATCHDOG' criada (boot +2 min e a cada $IntervaloMin min, $UsuarioTarefa, S4U)."
 
 Start-ScheduledTask -TaskName "INDAB-WATCHDOG"
