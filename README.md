@@ -33,6 +33,14 @@ plataforma fica em outros repositorios: frontend (`indab-hub`) e backend
 - `scripts/backup-geral.ps1` — codigo dos servicos, anexos (`backend\*\storage`), `.env`/compose, variaveis de ambiente e Tarefas Agendadas, num unico `.7z` cifrado, local e no OneDrive (subpasta `geral`).
 - Instalacao das tarefas: `instalar-tarefas-backup-postgres.ps1` e `instalar-tarefa-backup-geral.ps1` (PowerShell como Administrador).
 
+## Inicializacao automatica e watchdog
+
+- `scripts/instalar-watchdog-servicos.ps1` cria duas tarefas: `INDAB-OLLAMA` (Ollama no boot, sem depender de login, com `CUDA_VISIBLE_DEVICES`/`OLLAMA_*` gravados na tarefa) e `INDAB-WATCHDOG` (boot +2 min e a cada 5 min).
+- `scripts/servicos-watchdog.ps1` testa Ollama, STT, TTS, HUB e APIs (so os que tem tarefa) e religa o que parou ou travou. Limite de 5 reinicios/hora por servico; log em `logs\watchdog.log`.
+- Estado a qualquer hora: `scripts\servicos-watchdog.ps1 -Status`.
+- **Antes de parar um servico de proposito** (teste, manutencao), pause-o: `New-Item D:\INDAB\logs\pausa\TTS.pausa -Force` (e `Remove-Item` depois). `TODOS.pausa` pausa tudo; pausa esquecida expira em 12 h.
+- Limite: Docker Desktop precisa de sessao de usuario; sem login apos reboot o Postgres nao volta (o watchdog so avisa).
+
 ## Fluxo
 
-Mensagens de commit em portugues, `git add` por nome de arquivo (nunca `-A`/`.`). Depois de editar um `app.py`, reiniciar o servico (`Start-ScheduledTask INDAB-STT` / `INDAB-TTS`).
+Mensagens de commit em portugues, `git add` por nome de arquivo (nunca `-A`/`.`). Depois de editar um `app.py`, reiniciar o servico (`Stop-ScheduledTask` + `Start-ScheduledTask INDAB-STT` / `INDAB-TTS`; sem pausa, o watchdog tambem religa em ate 5 min).
